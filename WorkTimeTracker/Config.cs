@@ -1,375 +1,253 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Windows.Media;
 using System.Xml;
+using System.Xml.Linq;
 
 namespace WorkTimeTracker
 {
     public static class Config
     {
-        private static String confFile = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location) + Path.DirectorySeparatorChar + Assembly.GetEntryAssembly().GetName().Name + ".xml";
-        public static List<ConfValue> lConfValues = new List<ConfValue>()
+        public const int DefaultWorkDuration = 456;
+
+        private static string _configFilePath = GetDefaultConfigFilePath();
+
+        public static string ConfigFilePath
         {
-            new ConfValue("listThresholds","AAEAAAD/////AQAAAAAAAAAMAgAAAEZXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsBAEAAACGAVN5c3RlbS5Db2xsZWN0aW9ucy5HZW5lcmljLkxpc3RgMVtbV29ya1RpbWVUcmFja2VyLlRocmVzaG9sZCwgV29ya1RpbWVUcmFja2VyLCBWZXJzaW9uPTEuMC4wLjAsIEN1bHR1cmU9bmV1dHJhbCwgUHVibGljS2V5VG9rZW49bnVsbF1dAwAAAAZfaXRlbXMFX3NpemUIX3ZlcnNpb24EAAAbV29ya1RpbWVUcmFja2VyLlRocmVzaG9sZFtdAgAAAAgICQMAAAADAAAAAAAAAAcDAAAAAAEAAAADAAAABBlXb3JrVGltZVRyYWNrZXIuVGhyZXNob2xkAgAAAAkEAAAACQUAAAAJBgAAAAUEAAAAGVdvcmtUaW1lVHJhY2tlci5UaHJlc2hvbGQDAAAABV9uYW1lBl9jb2xvcgZfdmFsdWUBBAAWV29ya1RpbWVUcmFja2VyLkNvbG91cgIAAAAIAgAAAAYHAAAAA2JhZAX4////FldvcmtUaW1lVHJhY2tlci5Db2xvdXIEAAAAAUEBUgFHAUIAAAAAAgICAgIAAAD//wAAAAAAAAEFAAAABAAAAAYJAAAABm1lZGl1bQH2////+P//////gEAyAAAAAQYAAAAEAAAABgsAAAAEZ29vZAH0////+P////9BwRxQAAAACw=="),
-            new ConfValue("listBreaks","AAEAAAD/////AQAAAAAAAAAMAgAAAEZXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsBAEAAACCAVN5c3RlbS5Db2xsZWN0aW9ucy5HZW5lcmljLkxpc3RgMVtbV29ya1RpbWVUcmFja2VyLkJyZWFrLCBXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsXV0DAAAABl9pdGVtcwVfc2l6ZQhfdmVyc2lvbgQAABdXb3JrVGltZVRyYWNrZXIuQnJlYWtbXQIAAAAICAkDAAAAAwAAAAAAAAAHAwAAAAABAAAAAwAAAAQVV29ya1RpbWVUcmFja2VyLkJyZWFrAgAAAAkEAAAACQUAAAAJBgAAAAUEAAAAFVdvcmtUaW1lVHJhY2tlci5CcmVhawQAAAAFX25hbWUIX2VuYWJsZWQJX2R1cmF0aW9uCl9zdGFydHRpbWUBAAAAAQwNAgAAAAYHAAAACWJyZWFrZmFzdAEAGnEYAgAAAACQdCzQA9SIAQUAAAAEAAAABggAAAAFbHVuY2gBADTiMAQAAAAAyMFR6QPUiAEGAAAABAAAAAYJAAAABmRpbm5lcgEAGnEYAgAAAAA4XJwbBNSICw=="),
-            new ConfValue("listSubtitles","AAEAAAD/////AQAAAAAAAAAMAgAAAEZXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsBAEAAACFAVN5c3RlbS5Db2xsZWN0aW9ucy5HZW5lcmljLkxpc3RgMVtbV29ya1RpbWVUcmFja2VyLlN1YnRpdGxlLCBXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsXV0DAAAABl9pdGVtcwVfc2l6ZQhfdmVyc2lvbgQAABpXb3JrVGltZVRyYWNrZXIuU3VidGl0bGVbXQIAAAAICAkDAAAACQAAAAAAAAAHAwAAAAABAAAACQAAAAQYV29ya1RpbWVUcmFja2VyLlN1YnRpdGxlAgAAAAkEAAAACQUAAAAJBgAAAAkHAAAACQgAAAAJCQAAAAkKAAAACQsAAAAJDAAAAAUEAAAAGFdvcmtUaW1lVHJhY2tlci5TdWJ0aXRsZQMAAAALX3Jhbmdlc3RhcnQJX3JhbmdlZW5kCV9zdWJ0aXRsZQAAAQgIAgAAAAAAAAAKAAAABg0AAAATR29vZCBtb3JuaW5nLCBjdW50IQEFAAAABAAAAAAAAAAKAAAABg4AAAAQU3RpbGwgZHJ1bmssIGVoPwEGAAAABAAAAAoAAAAyAAAABg8AAAARWW91J3JlIGRvb21lZC4uLi4BBwAAAAQAAAAKAAAAMgAAAAYQAAAAEkV0ZXJuaXR5IGF3YWl0cy4uLgEIAAAABAAAADIAAABaAAAABhEAAAAZQmVlciBpcyBnZXR0aW5nIGNsb3Nlci4uLgEJAAAABAAAADIAAABaAAAABhIAAAAWSnV1dXVzdCBhIGJpdCBtb3JlIG5vdwEKAAAABAAAAFoAAABkAAAABhMAAAAJRU5EUFNVUlQhAQsAAAAEAAAAZAAAAGQAAAAGFAAAABFGdWNrIG9mZiBhbHJlYWR5IQEMAAAABAAAAGQAAABkAAAABhUAAAAPR2V0IGxvc3QsIGN1bnQhCw=="),
-            new ConfValue("listDays","AAEAAAD/////AQAAAAAAAAAMAgAAAEZXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsBAEAAACAAVN5c3RlbS5Db2xsZWN0aW9ucy5HZW5lcmljLkxpc3RgMVtbV29ya1RpbWVUcmFja2VyLkRheSwgV29ya1RpbWVUcmFja2VyLCBWZXJzaW9uPTEuMC4wLjAsIEN1bHR1cmU9bmV1dHJhbCwgUHVibGljS2V5VG9rZW49bnVsbF1dAwAAAAZfaXRlbXMFX3NpemUIX3ZlcnNpb24EAAAVV29ya1RpbWVUcmFja2VyLkRheVtdAgAAAAgICQMAAAAAAAAAAAAAAAcDAAAAAAEAAAAAAAAABBNXb3JrVGltZVRyYWNrZXIuRGF5AgAAAAs="),
-            new ConfValue("intWorkDuration","456"),
-            new ConfValue("intInterval","1000"),
-            new ConfValue("dtLastLockTime",DateTime.MinValue.ToString()),
-            new ConfValue("dtWorkStartTime",DateTime.MinValue.ToString()),
-            new ConfValue("colorTrayIcon","AAEAAAD/////AQAAAAAAAAAMAgAAAEZXb3JrVGltZVRyYWNrZXIsIFZlcnNpb249MS4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJsaWNLZXlUb2tlbj1udWxsBQEAAAAWV29ya1RpbWVUcmFja2VyLkNvbG91cgQAAAABQQFSAUcBQgAAAAACAgICAgAAAP////8L")
+            get { return _configFilePath; }
+            internal set { _configFilePath = value; }
+        }
+
+        private static string GetDefaultConfigFilePath()
+        {
+            Assembly entry = Assembly.GetEntryAssembly();
+            string baseDir = entry != null
+                ? Path.GetDirectoryName(entry.Location)
+                : AppDomain.CurrentDomain.BaseDirectory;
+            string appName = entry != null ? entry.GetName().Name : "WorkTimeTracker";
+            return Path.Combine(baseDir ?? AppDomain.CurrentDomain.BaseDirectory, appName + ".xml");
+        }
+
+        public static Colour CreateDefaultTrayIconColor()
+        {
+            return new Colour(Colors.White);
+        }
+
+        public static List<Threshold> CreateDefaultThresholds()
+        {
+            return new List<Threshold>
+            {
+                new Threshold("bad", Color.FromArgb(255, 255, 0, 0), 0),
+                new Threshold("medium", Color.FromArgb(255, 255, 128, 64), 50),
+                new Threshold("good", Color.FromArgb(255, 65, 193, 28), 80)
+            };
+        }
+
+        public static List<Break> CreateDefaultBreaks()
+        {
+            return new List<Break>
+            {
+                new Break("breakfast", true, TimeSpan.FromMinutes(15), new DateTime(2016, 11, 3, 10, 0, 0)),
+                new Break("lunch", true, TimeSpan.FromMinutes(30), new DateTime(2016, 11, 3, 13, 0, 0)),
+                new Break("dinner", true, TimeSpan.FromMinutes(15), new DateTime(2016, 11, 3, 19, 0, 0))
+            };
+        }
+
+        public static List<Subtitle> CreateDefaultSubtitles()
+        {
+            return new List<Subtitle>
+            {
+                new Subtitle(0, 10, "Good morning, cunt!"),
+                new Subtitle(0, 10, "Still drunk, eh?"),
+                new Subtitle(10, 50, "You're doomed...."),
+                new Subtitle(10, 50, "Eternity awaits..."),
+                new Subtitle(50, 90, "Beer is getting closer..."),
+                new Subtitle(50, 90, "Juuuust a bit more now"),
+                new Subtitle(90, 100, "ENDPSURT!"),
+                new Subtitle(100, 100, "Fuck off already!"),
+                new Subtitle(100, 100, "Get lost, cunt!")
+            };
+        }
+
+        public static XDocument LoadXDocument(string path)
+        {
+            XmlReaderSettings settings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null
+            };
+
+            using (XmlReader reader = XmlReader.Create(path, settings))
+            {
+                return XDocument.Load(reader);
+            }
+        }
+
+        public static void SaveXDocumentAtomic(XDocument document, string path)
+        {
+            string directory = Path.GetDirectoryName(path);
+            if (!String.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                Directory.CreateDirectory(directory);
+
+            string tempPath = path + ".tmp";
+            try
+            {
+                XmlWriterSettings settings = new XmlWriterSettings
+                {
+                    Indent = true,
+                    Encoding = new System.Text.UTF8Encoding(false)
+                };
+
+                using (XmlWriter writer = XmlWriter.Create(tempPath, settings))
+                {
+                    document.Save(writer);
+                }
+
+                if (File.Exists(path))
+                {
+                    File.Replace(tempPath, path, null);
+                }
+                else
+                {
+                    File.Move(tempPath, path);
+                }
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch
+                {
+                    // Best-effort cleanup of temp file
+                }
+
+                throw;
+            }
+        }
+
+        private static readonly string[] IsoDateTimeFormats =
+        {
+            "O",
+            "s",
+            "yyyy-MM-ddTHH:mm:ss",
+            "yyyy-MM-ddTHH:mm:ss.FFFFFFF",
+            "yyyy-MM-ddTHH:mm:ssK",
+            "yyyy-MM-ddTHH:mm:ss.FFFFFFFK",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd"
         };
 
-        static Config()
+        public static string FormatDateTime(DateTime value)
         {
-            if (File.Exists(confFile))
-                Read();
-            else
-                Save();
+            return value.ToString("O", CultureInfo.InvariantCulture);
         }
 
-        public static void Save()
+        public static DateTime ParseDateTime(string value, DateTime fallback)
         {
-            XmlDocument xmlDocument = new XmlDocument();
-            try { xmlDocument.Load(@confFile); }
-            catch { }
+            if (TryParseDateTimeStrict(value, out DateTime parsed))
+                return parsed;
 
-            foreach (ConfValue cv in lConfValues)
+            return fallback;
+        }
+
+        public static bool TryParseDateTimeStrict(string value, out DateTime parsed)
+        {
+            parsed = DateTime.MinValue;
+            if (String.IsNullOrWhiteSpace(value))
+                return false;
+
+            // 1. Always try unambiguous ISO 8601 formats first (all v2 XML files use "O")
+            if (DateTime.TryParseExact(value, IsoDateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out parsed))
+                return true;
+
+            // 2. For legacy locale-formatted XML files (e.g., de-DE "dd.MM.yyyy HH:mm:ss"),
+            //    parse with CurrentCulture BEFORE InvariantCulture so day/month aren't swapped
+            if (DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out parsed))
+                return true;
+
+            // 3. Final fallback for legacy exports created under an invariant/US culture
+            return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed);
+        }
+
+        public static string FormatTimeSpan(TimeSpan value)
+        {
+            return value.ToString("c", CultureInfo.InvariantCulture);
+        }
+
+        public static TimeSpan ParseTimeSpan(string value, TimeSpan fallback)
+        {
+            if (String.IsNullOrWhiteSpace(value))
+                return fallback;
+
+            if (TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out TimeSpan parsed))
+                return parsed;
+
+            if (TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out parsed))
+                return parsed;
+
+            if (TimeSpan.TryParse(value, CultureInfo.CurrentCulture, out parsed))
+                return parsed;
+
+            return fallback;
+        }
+
+        public static bool TryParseTimeSpanStrict(string value, out TimeSpan parsed)
+        {
+            parsed = TimeSpan.Zero;
+            if (String.IsNullOrWhiteSpace(value))
+                return false;
+
+            if (TimeSpan.TryParseExact(value, "c", CultureInfo.InvariantCulture, out parsed))
+                return true;
+
+            if (TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out parsed))
+                return true;
+
+            return TimeSpan.TryParse(value, CultureInfo.CurrentCulture, out parsed);
+        }
+
+        public static int ParseInt(string value, int fallback)
+        {
+            if (Int32.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+                return parsed;
+
+            return fallback;
+        }
+
+        public static bool ParseBool(string value, bool fallback)
+        {
+            if (Boolean.TryParse(value, out bool parsed))
+                return parsed;
+
+            return fallback;
+        }
+
+        public static Color ParseColor(string value, bool allowLegacyArgbInt, Color fallback)
+        {
+            if (String.IsNullOrWhiteSpace(value))
+                return fallback;
+
+            try
             {
-                XmlElement userconfigNode = xmlDocument.SelectSingleNode("/userconfig") as XmlElement;
-                if (userconfigNode == null)
-                {
-                    userconfigNode = xmlDocument.CreateElement("userconfig");
-                    xmlDocument.AppendChild(userconfigNode);
-                }
-
-                XmlElement valueNode = xmlDocument.SelectSingleNode("/userconfig/" + cv.name) as XmlElement;
-                if (valueNode == null)
-                {
-                    valueNode = xmlDocument.CreateElement(cv.name);
-                    userconfigNode.AppendChild(valueNode);
-                }
-                valueNode.RemoveAll();
-
-                valueNode.SetAttribute("value", cv.value);
+                object converted = ColorConverter.ConvertFromString(value);
+                if (converted is Color color)
+                    return color;
+            }
+            catch
+            {
+                // Fall through to legacy ARGB parsing if enabled
             }
 
-            xmlDocument.Save(@confFile);
+            if (allowLegacyArgbInt && Int32.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int argb))
+                return Helper.ColorFromArgb(argb);
+
+            return fallback;
         }
-
-        public static void Read()
-        {
-            XmlDocument xmlDocument = new XmlDocument();
-            xmlDocument.Load(@confFile);
-
-            foreach (ConfValue cv in lConfValues)
-            {
-                String temp = xmlDocument.DocumentElement.SelectSingleNode("/userconfig/" + cv.name).Attributes["value"].Value;
-
-                if (temp != String.Empty)
-                    cv.value = temp;
-            }
-        }        
-    }
-
-    [Serializable]
-    public struct MARGINS
-    {
-        public int Left;
-        public int Right;
-        public int Top;
-        public int Bottom;
-    }
-
-    [Serializable]
-    public class ConfValue
-    {
-        #region Declaration
-        private String _name;
-        private String _value;
-        #endregion
-
-        #region Getter/Setter
-        public String name
-        {
-            get
-            {
-                return _name;
-            }
-            set
-            {
-                _name = value;
-            }
-        }
-        public String value
-        {
-            get
-            {
-                return _value;
-            }
-            set
-            {
-                _value = value;
-            }
-        }
-        #endregion
-
-        public ConfValue(String name,String value)
-        {
-            _name = name;
-            _value = value;
-        }
-    }
-
-    [Serializable]
-    public class Break
-    {
-        #region Declaration
-        private String _name;
-        private Boolean _enabled;
-        private TimeSpan _duration;
-        private DateTime _starttime;
-        #endregion
-
-        #region Getter/Setter
-        public String name
-        {
-            get
-            {
-                return _name;
-            }
-            set
-            {
-                _name = value;
-            }
-        }
-        public Boolean enabled
-        {
-            get
-            {
-                return _enabled;
-            }
-            set
-            {
-                _enabled = value;
-            }
-        }
-        public TimeSpan duration
-        {
-            get
-            {
-                return _duration;
-            }
-            set
-            {
-                _duration = value;
-            }
-        }
-        public DateTime durationasdt
-        {
-            get
-            {
-                return new DateTime().AddHours(_duration.Hours).AddMinutes(_duration.Minutes);
-            }
-            set
-            {
-                _duration = new TimeSpan(0, value.Hour, value.Minute, 0);
-            }
-        }
-        public DateTime starttime
-        {
-            get
-            {
-                return _starttime;
-            }
-            set
-            {
-                _starttime = value;
-            }
-        }
-        #endregion
-
-        public Break(String name, Boolean enabled, TimeSpan duration, DateTime starttime )
-        {
-            DateTime asd = new DateTime().AddHours(_duration.Hours).AddMinutes(_duration.Minutes);
-            _enabled = enabled;
-            _starttime = starttime;
-            _duration = duration;
-            _name = name;
-        }
-    }
-
-    [Serializable]
-    public class Day
-    {
-        #region Declaration
-        private DateTime _starttime;
-        private DateTime _endtime;
-        #endregion
-
-        #region Setter/Getter
-        public DateTime starttime
-        {
-            get
-            {
-                return _starttime;
-            }
-            set
-            {
-                _starttime = value;
-            }
-        }
-        public DateTime endtime
-        {
-            get
-            {
-                return _endtime;
-            }
-            set
-            {
-                _endtime = value;
-            }
-        }
-        public String overtime
-        {
-            get
-            {
-                try
-                {
-                    //Convert to string to get "-" formatting right (TimeSpan requires stupidity)
-                    TimeSpan result = TimeSpan.FromMinutes(worktime.TotalMinutes - UserData.getWorkDuration());
-
-                    return result.ToString((result < TimeSpan.Zero ? "\\-" : "' '") + "hh\\:mm");
-                }
-                catch
-                { return TimeSpan.Zero.ToString(@"hh\:mm"); }
-            }
-        }
-        public TimeSpan worktime
-        {
-            get
-            {
-                try
-                {
-                    DateTime endtime = _endtime;
-                    foreach (Break lBreak in UserData.getBreaks())
-                    {
-                        if (lBreak.enabled && _starttime.TimeOfDay < lBreak.starttime.TimeOfDay && _endtime.TimeOfDay > lBreak.starttime.TimeOfDay)
-                            endtime = endtime.Subtract(lBreak.duration);
-                    }
-                    return endtime - _starttime;
-                }
-                catch
-                { return TimeSpan.Zero; }
-            }
-        }
-        #endregion
-
-        public Day()
-        {
-        }
-
-        public Day( DateTime StartTime, DateTime EndTime)
-        {
-            this._starttime = StartTime;
-            this._endtime = EndTime;
-        }
-    }
-
-    [Serializable]
-    public class Subtitle
-    {
-        #region Declaration
-        private Int32 _rangestart;
-        private Int32 _rangeend;
-        private String _subtitle;
-        #endregion
-
-        #region Getter/Setter
-        public Int32 rangestart { get { return _rangestart; } set { _rangestart = value; } }
-        public Int32 rangeend { get { return _rangeend; } set { _rangeend = value; } }
-        public String subtitle { get { return _subtitle; } set { _subtitle = value; } }
-        #endregion
-
-        public Subtitle(Int32 rangestart, Int32 rangeend, String subtitle)
-        {
-            this._rangestart = rangestart;
-            this._rangeend = rangeend;
-            this._subtitle = subtitle;
-        }
-    }
-
-    [Serializable]
-    public class Threshold
-    {
-        #region Declaration
-        private Colour _color;
-        private Int32 _value;
-        #endregion
-
-        #region Getter/Setter
-        public Color color { get { return Color.FromArgb(_color.A, _color.R, _color.G, _color.B); } set { _color = value; } }
-        public Colour colour { get { return _color; } set { _color = value; } }
-        public Int32 value { get { return _value; } set { _value = value; } }
-#endregion
-
-        public Threshold(Color color, Int32 value)
-        {
-            _color = color;
-            _value = value;
-        }
-    }
-
-    [Serializable]
-    public struct Colour
-    {
-        public byte A;
-        public byte R;
-        public byte G;
-        public byte B;
-
-        public Colour(byte a, byte r, byte g, byte b)
-        {
-            A = a;
-            R = r;
-            G = g;
-            B = b;
-        }
-
-        public Colour(System.Windows.Media.Color color)
-            : this(color.A, color.R, color.G, color.B)
-        {
-        }
-
-        public Colour(System.Drawing.Color color)
-            : this(color.A, color.R, color.G, color.B)
-        {
-        }
-
-        public static implicit operator Colour(Color color)
-        {
-            return new Colour(color);
-        }
-
-        public static implicit operator Color(Colour colour)
-        {
-            return Color.FromArgb(colour.A, colour.R, colour.G, colour.B);
-        }
-
-        public override string ToString()
-        {
-            return Color.FromArgb(A, R, G, B).ToString();
-        }
-    }
-    
-    [Flags]
-    public enum OpenForm
-    {
-        None,
-        StartModify,
-        End
     }
 }

@@ -3,16 +3,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WorkTimeTracker"
         xmlns:xctk1="http://schemas.xceed.com/wpf/xaml/toolkit"
         mc:Ignorable="d"
-        Title="First daily logon detected - Workday on '2.5.2018' still active" MinWidth="350" MinHeight="100" WindowStyle="ToolWindow" ShowInTaskbar="False" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen" Topmost="True" Loaded="Window_Loaded">
-    <Grid>
-        <CheckBox Name="cbEndWorkday" HorizontalAlignment="Left" Content="End workday with proposed End time:"  Margin="10,10,0,0" IsChecked="True" VerticalAlignment="Top"/>
-        <CheckBox Name="cbStartWorkday" HorizontalAlignment="Left" Content="Start new workday with proposed start time:"  Margin="10,35,0,0" IsChecked="True" VerticalAlignment="Top"/>
-        <xctk1:DateTimeUpDown Name="pickerEndTime" HorizontalAlignment="Right" Margin="0,10,10,10" VerticalAlignment="Top" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" CultureInfo="de-DE" MinWidth="55" />
-        <xctk1:DateTimeUpDown Name="pickerStartTime" HorizontalAlignment="Right" Margin="0,35,10,0" VerticalAlignment="Top" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" CultureInfo="de-DE" MinWidth="55" />
-        <Button Name="buttonCancel" Content="Cancel" HorizontalAlignment="Right" Margin="0,70,10,10" VerticalAlignment="Top" Width="55" Click="buttonCancel_Click" IsCancel="True"/>
-        <Button Name="buttonOK"  Content="OK" HorizontalAlignment="Right" Margin="10,70,75,0" VerticalAlignment="Top" Width="55" Click="buttonOK_Click" IsDefault="True"/>
+        Title="Workday Automation" MinWidth="360" WindowStyle="ToolWindow" ShowInTaskbar="False" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen" Topmost="True" Loaded="Window_Loaded">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <CheckBox Grid.Row="0" Grid.Column="0" Name="cbEndWorkday" Content="End workday with proposed end time:" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,8" />
+        <xctk1:DateTimeUpDown Grid.Row="0" Grid.Column="1" Name="pickerEndTime" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" MinWidth="65" Margin="0,0,0,8" />
+
+        <CheckBox Grid.Row="1" Grid.Column="0" Name="cbStartWorkday" Content="Start new workday with proposed start time:" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,14" />
+        <xctk1:DateTimeUpDown Grid.Row="1" Grid.Column="1" Name="pickerStartTime" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" MinWidth="65" Margin="0,0,0,14" />
+
+        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Name="buttonOK" Content="OK" Width="60" Margin="0,0,8,0" Click="buttonOK_Click" IsDefault="True" />
+            <Button Name="buttonCancel" Content="Cancel" Width="60" Click="buttonCancel_Click" IsCancel="True" />
+        </StackPanel>
     </Grid>
 </Window>

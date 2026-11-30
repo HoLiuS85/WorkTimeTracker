@@ -1,16 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace WorkTimeTracker
 {
@@ -38,23 +27,58 @@ namespace WorkTimeTracker
             }
             else
             {
-                Title = "First daily logon detected - Workday on '" + UserData.getLastLockTime().ToShortDateString() + "' still active";
+                DateTime workStart = UserData.getWorkTimeStart();
+                DateTime lastLock = UserData.getLastLockTime();
+
+                Title = "First daily logon detected - Workday on '" + workStart.ToShortDateString() + "' still active";
                 pickerStartTime.Value = dtTempNow;
-                pickerEndTime.Value = UserData.getLastLockTime();
+
+                // Guard against missing/stale LastLockTime or a lock timestamp on a different calendar date
+                if (lastLock.Date == workStart.Date && lastLock >= workStart && lastLock <= dtTempNow)
+                {
+                    pickerEndTime.Value = lastLock;
+                }
+                else
+                {
+                    DateTime expectedEnd = WorkdayHandler.getWorkTimeEnd(workStart);
+                    DateTime endOfStartDay = workStart.Date.Add(new TimeSpan(23, 59, 59));
+                    if (expectedEnd.Date > workStart.Date)
+                        expectedEnd = endOfStartDay;
+
+                    pickerEndTime.Value = expectedEnd <= dtTempNow ? expectedEnd : dtTempNow;
+                }
             }
         }
 
         #region UI Events
         private void buttonOK_Click(object sender, RoutedEventArgs e)
         {
-            if (cbEndWorkday.IsChecked.Value)
-                WorkdayHandler.WorkdayEnd(pickerEndTime.Value.Value);
+            bool endWorkday = cbEndWorkday.IsChecked == true;
+            bool startWorkday = cbStartWorkday.IsChecked == true;
 
-            if (cbStartWorkday.IsChecked.Value)
+            if (endWorkday && !pickerEndTime.Value.HasValue)
             {
-                WorkdayHandler.WorkdayStart(UserData.getWorkDuration(), pickerStartTime.Value.Value);
-                UserData.setLastLockTime(DateTime.Now);
+                MessageBox.Show("Please enter a valid end time.", "Invalid input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
+
+            if (startWorkday && !pickerStartTime.Value.HasValue)
+            {
+                MessageBox.Show("Please enter a valid start time.", "Invalid input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            UserData.BatchUpdate(() =>
+            {
+                if (endWorkday)
+                    WorkdayHandler.WorkdayEnd(pickerEndTime.Value.Value);
+
+                if (startWorkday)
+                {
+                    WorkdayHandler.WorkdayStart(UserData.getWorkDuration(), pickerStartTime.Value.Value);
+                    UserData.setLastLockTime(DateTime.Now);
+                }
+            });
 
             Close();
         }

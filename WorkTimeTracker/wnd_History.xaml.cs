@@ -1,10 +1,11 @@
 ﻿using Microsoft.Win32;
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using Xceed.Wpf.Toolkit;
+using System.Windows.Data;
 
 namespace WorkTimeTracker
 {
@@ -14,6 +15,7 @@ namespace WorkTimeTracker
     public partial class wnd_History : Window
     {
         ObservableCollection<Day> lDay;
+        private ListSortDirection _dateSortDirection = ListSortDirection.Descending;
 
         public wnd_History()
         {
@@ -25,29 +27,55 @@ namespace WorkTimeTracker
             //Import configuration into temporary variables
             lDay = new ObservableCollection<Day>(UserData.getDays());
 
-            //Intitialize user control values
+            //Initialize user control values
             lvDays.ItemsSource = lDay;
+            ApplyDateSort();
+        }
+
+        private void ApplyDateSort()
+        {
+            ICollectionView view = CollectionViewSource.GetDefaultView(lvDays.ItemsSource);
+            if (view == null)
+                return;
+
+            using (view.DeferRefresh())
+            {
+                view.SortDescriptions.Clear();
+                view.SortDescriptions.Add(new SortDescription(nameof(Day.starttime), _dateSortDirection));
+            }
+
+            headerDate.Content = _dateSortDirection == ListSortDirection.Descending ? "Date ▼" : "Date ▲";
         }
 
         #region UI Event Handler
+        private void headerDate_Click(object sender, RoutedEventArgs e)
+        {
+            _dateSortDirection = _dateSortDirection == ListSortDirection.Descending
+                ? ListSortDirection.Ascending
+                : ListSortDirection.Descending;
+
+            ApplyDateSort();
+        }
+
         private void buttonItemAdd_Click(object sender, RoutedEventArgs e)
         {
-            Button b = sender as Button;
-
-            lDay.Add(new Day(DateTime.MinValue, DateTime.MinValue));
+            DateTime today = DateTime.Today;
+            Day newDay = new Day(today, today, UserData.getWorkDuration(), TimeSpan.Zero);
+            lDay.Add(newDay);
+            lvDays.ScrollIntoView(newDay);
         }
 
         private void buttonItemDelete_OnClick(object sender, RoutedEventArgs e)
         {
             Button b = sender as Button;
 
-            if (b.CommandParameter is Day)
-                lDay.Remove(b.CommandParameter as Day);
+            if (b?.CommandParameter is Day day)
+                lDay.Remove(day);
         }
 
         private void buttonImport_OnClick(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog() { CheckFileExists = false, Filter = "XML Files (*.xml)|*.xml" };
+            OpenFileDialog openFileDialog = new OpenFileDialog() { CheckFileExists = true, Filter = "XML Files (*.xml)|*.xml" };
 
             if (openFileDialog.ShowDialog() == true)
             {
@@ -56,9 +84,9 @@ namespace WorkTimeTracker
                     UserData.XMLToHistory(openFileDialog.FileName);
                     Window_Loaded(null, new RoutedEventArgs());
                 }
-                catch
+                catch (Exception ex)
                 {
-                    System.Windows.MessageBox.Show("Error while importing Workday History failed: " + openFileDialog.FileName, "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    System.Windows.MessageBox.Show("Failed to import Workday History from: " + openFileDialog.FileName + Environment.NewLine + ex.Message, "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -74,9 +102,9 @@ namespace WorkTimeTracker
                     UserData.HistoryToXML(saveFileDialog.FileName);
                     System.Windows.MessageBox.Show("Workday History successfully exported to: " + saveFileDialog.FileName, "Export successful", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    System.Windows.MessageBox.Show("Error while exporting Workday History to: " + saveFileDialog.FileName, "Export failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    System.Windows.MessageBox.Show("Failed to export Workday History to: " + saveFileDialog.FileName + Environment.NewLine + ex.Message, "Export failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -93,20 +121,5 @@ namespace WorkTimeTracker
             Close();
         }
         #endregion
-
-        private void listview_OnValueChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
-        {
-            //Make sure that the Date portion of start and end time match
-            if ((e.Source as DateTimeUpDown).DataContext is Day)
-            {
-                Day oldDay = (e.Source as DateTimeUpDown).DataContext as Day;
-                DateTime newDate = ((DateTime)e.NewValue).Date;
-
-                if (oldDay.starttime.Date > newDate.Date)
-                    ((e.Source as DateTimeUpDown).DataContext as Day).endtime = new DateTime(newDate.Year, newDate.Month, newDate.Day, oldDay.endtime.Hour, oldDay.endtime.Minute, oldDay.endtime.Second);
-            }
-
-            lvDays.Items.Refresh();
-        }
     }
 }

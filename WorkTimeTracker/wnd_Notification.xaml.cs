@@ -1,9 +1,9 @@
 ﻿using System;
-using System.Timers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace WorkTimeTracker
 {
@@ -12,55 +12,71 @@ namespace WorkTimeTracker
     /// </summary>
     public partial class wnd_Notification : Window
     {
-        Timer updateTimer;
+        public event Action RequestOpenStartModify;
+        public event Action RequestOpenEnd;
+
+        private DispatcherTimer _updateTimer;
 
         public wnd_Notification()
         {
             InitializeComponent();
-
-            updateTimer = new Timer(10000);
-            updateTimer.Elapsed += Timer_Elapsed;
-            updateTimer.Start();
         }
 
-        private void Timer_Elapsed(object sender, ElapsedEventArgs e)
+        private void UpdateTimer_Tick(object sender, EventArgs e)
         {
-            Dispatcher.Invoke(new Action(() => {
-                labelRemainingTime.Text = WorkdayHandler.getWorkTimeRemaining(UserData.getWorkTimeStart()).ToString("hh\\:mm");
-                labelRemainingText.Text = WorkdayHandler.getWorkTimeRemaining(UserData.getWorkTimeStart()) < TimeSpan.Zero ? "Overtime:" : "Remaining Time";
-                labelElapsedTime.Text = WorkdayHandler.getWorkTimeElapsed(UserData.getWorkTimeStart()).ToString("hh\\:mm");
-                labelEndTime.Text = WorkdayHandler.getWorkTimeEnd(UserData.getWorkTimeStart()).ToShortTimeString();
-                labelStartTime.Text = UserData.getWorkTimeStart().ToShortTimeString();
-                labelPercentage.Text = WorkdayHandler.getPercent(UserData.getWorkTimeStart()).ToString() + "%";
-                progressbarWorktime.Value = WorkdayHandler.getPercent(UserData.getWorkTimeStart());
-                progressbarWorktime.Foreground = new SolidColorBrush(Helper.getProgressColor(WorkdayHandler.getPercent(UserData.getWorkTimeStart())));
-            }));
+            UpdateWorkdayDisplay();
+        }
+
+        private void UpdateWorkdayDisplay()
+        {
+            DateTime workStart = UserData.getWorkTimeStart();
+            TimeSpan remaining = WorkdayHandler.getWorkTimeRemaining(workStart);
+            int percent = WorkdayHandler.getPercent(workStart);
+
+            labelRemainingTime.Text = Helper.FormatTimeSpan(remaining, showNegativeSign: false);
+            labelRemainingText.Text = remaining < TimeSpan.Zero ? "Overtime:" : "Remaining Time:";
+            labelElapsedTime.Text = Helper.FormatTimeSpan(WorkdayHandler.getWorkTimeElapsed(workStart), showNegativeSign: true);
+            labelEndTime.Text = WorkdayHandler.getWorkTimeEnd(workStart).ToShortTimeString();
+            labelStartTime.Text = workStart.ToShortTimeString();
+            labelPercentage.Text = percent.ToString() + "%";
+            progressbarWorktime.Value = percent;
+            progressbarWorktime.Foreground = new SolidColorBrush(Helper.getProgressColor(percent));
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            Helper.EnableAeroBorder(5, this);
-
             labelHeaderSubtitle.Text = Helper.getSubtitle(WorkdayHandler.getPercent(UserData.getWorkTimeStart()));
-            labelRemainingTime.Text = WorkdayHandler.getWorkTimeRemaining(UserData.getWorkTimeStart()).ToString("hh\\:mm");
-            labelRemainingText.Text = WorkdayHandler.getWorkTimeRemaining(UserData.getWorkTimeStart()) < TimeSpan.Zero ? "Overtime:" : "Remaining Time";
-            labelElapsedTime.Text = WorkdayHandler.getWorkTimeElapsed(UserData.getWorkTimeStart()).ToString("hh\\:mm");
-            labelEndTime.Text = WorkdayHandler.getWorkTimeEnd(UserData.getWorkTimeStart()).ToShortTimeString();
-            labelStartTime.Text = UserData.getWorkTimeStart().ToShortTimeString();
-            labelPercentage.Text = WorkdayHandler.getPercent(UserData.getWorkTimeStart()).ToString() + "%";
-            progressbarWorktime.Value = WorkdayHandler.getPercent(UserData.getWorkTimeStart());
-            progressbarWorktime.Foreground = new SolidColorBrush(Helper.getProgressColor(WorkdayHandler.getPercent(UserData.getWorkTimeStart())));
+            UpdateWorkdayDisplay();
 
             if (!WorkdayHandler.getIsStarted())
             {
-                grid.Children.Remove(labelWorkdayModify);
+                labelWorkdayModify.Visibility = Visibility.Collapsed;
                 labelWorkdayStartEnd.Text = "Start new Workday";
-                labelWorkdayStartEnd.Margin = new Thickness(0, 10, 0, 15);
             }
             else
             {
+                labelWorkdayModify.Visibility = Visibility.Visible;
                 labelWorkdayStartEnd.Text = "End current Workday";
             }
+
+            _updateTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(10)
+            };
+            _updateTimer.Tick += UpdateTimer_Tick;
+            _updateTimer.Start();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            if (_updateTimer != null)
+            {
+                _updateTimer.Stop();
+                _updateTimer.Tick -= UpdateTimer_Tick;
+                _updateTimer = null;
+            }
+
+            base.OnClosed(e);
         }
 
         #region UI Events
@@ -70,7 +86,10 @@ namespace WorkTimeTracker
             {
                 Close();
             }
-            catch { /*Can appen if window is already closing*/}
+            catch (InvalidOperationException)
+            {
+                // Window is already closing
+            }
         }
 
         private void Label_OnMouseEnter(object sender, MouseEventArgs e)
@@ -85,19 +104,16 @@ namespace WorkTimeTracker
 
         private void labelStartEnd_OnMouseClick(object sender, MouseButtonEventArgs e)
         {
-            if (!WorkdayHandler.getIsStarted())
-                UserData.setOpenWindow(OpenForm.StartModify);
-            else
-                UserData.setOpenWindow(OpenForm.End);
-
+            Action callback = !WorkdayHandler.getIsStarted() ? RequestOpenStartModify : RequestOpenEnd;
             Close();
+            callback?.Invoke();
         }
 
         private void LabelModify_OnMouseClick(object sender, MouseButtonEventArgs e)
         {
-            UserData.setOpenWindow(OpenForm.StartModify);
-
+            Action callback = RequestOpenStartModify;
             Close();
+            callback?.Invoke();
         }
         #endregion
     }

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Windows;
-using System.Windows.Interop;
 
 namespace WorkTimeTracker
 {
@@ -16,8 +15,6 @@ namespace WorkTimeTracker
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            Helper.EnableAeroBorder(5, this);
-
             pickerEndtime.Value = DateTime.Now;
         }
 
@@ -28,7 +25,10 @@ namespace WorkTimeTracker
             {
                 Close();
             }
-            catch { /*Can appen if window is already closing*/}
+            catch (InvalidOperationException)
+            {
+                // Window is already closing
+            }
         }
 
         private void buttonCancel_OnClick(object sender, RoutedEventArgs e)
@@ -38,15 +38,18 @@ namespace WorkTimeTracker
 
         private void buttonSave_OnClick(object sender, RoutedEventArgs e)
         {
-            //End the current workday using the start day and todays time 
-            WorkdayHandler.WorkdayEnd(
-                new DateTime(
-                    UserData.getWorkTimeStart().Year,
-                    UserData.getWorkTimeStart().Month,
-                    UserData.getWorkTimeStart().Day,
-                    pickerEndtime.Value.Value.Hour,
-                    pickerEndtime.Value.Value.Minute,
-                    pickerEndtime.Value.Value.Second));
+            if (!pickerEndtime.Value.HasValue)
+            {
+                MessageBox.Show("Please enter a valid end time.", "Invalid input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // End the current workday on the same calendar date as its start time
+            DateTime workStart = UserData.getWorkTimeStart();
+            DateTime selectedEnd = pickerEndtime.Value.Value;
+            DateTime endTime = workStart.Date.Add(selectedEnd.TimeOfDay);
+
+            WorkdayHandler.WorkdayEnd(endTime);
             base.Close();
         }
         #endregion

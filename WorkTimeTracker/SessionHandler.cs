@@ -1,21 +1,14 @@
 ﻿using Microsoft.Win32;
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Interop;
 
 namespace WorkTimeTracker
 {
-    class SessionHandler
+    class SessionHandler : IDisposable
     {
         public delegate void EventDelegate();
         public event EventDelegate MyWorkdayEvent;
 
+        private bool _disposed;
 
         private void OnWorkdayEvent()
         {
@@ -24,18 +17,17 @@ namespace WorkTimeTracker
 
         public SessionHandler()
         {
-            //Call Unlock on Applciation Start to check if a workday is running
-            VerifySessionState();
-
             //Register Events for session End (Logoff/Shutdown)
-            SystemEvents.SessionEnding += (e1, e2) =>
-            {
-                //Call Session Change manually to store current time as last lock time
-                SessionSwitch(null, new SessionSwitchEventArgs(SessionSwitchReason.SessionLogoff));
-            };
+            SystemEvents.SessionEnding += OnSessionEnding;
 
             //Register Event for session Switch (Un-/Lock Workstation)
-            SystemEvents.SessionSwitch += new SessionSwitchEventHandler(SessionSwitch);
+            SystemEvents.SessionSwitch += SessionSwitch;
+        }
+
+        private void OnSessionEnding(object sender, SessionEndingEventArgs e)
+        {
+            //Call Session Change manually to store current time as last lock time
+            SessionSwitch(null, new SessionSwitchEventArgs(SessionSwitchReason.SessionLogoff));
         }
 
         private void SessionSwitch(object sender, SessionSwitchEventArgs e)
@@ -62,6 +54,16 @@ namespace WorkTimeTracker
                 //Raise the event
                 OnWorkdayEvent();
             }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            SystemEvents.SessionEnding -= OnSessionEnding;
+            SystemEvents.SessionSwitch -= SessionSwitch;
         }
     }
 }

@@ -1,25 +1,50 @@
-﻿<Window
+﻿<Window x:Class="WorkTimeTracker.wnd_Settings"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WorkTimeTracker"
-        xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit" x:Class="WorkTimeTracker.wnd_Settings"
+        xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
         mc:Ignorable="d"
-        Title="Settings" MinWidth="250" Height="750" WindowStartupLocation="CenterScreen" SizeToContent="Width" Loaded="Window_Loaded">
-    <Grid >
+        Title="Settings" Height="750" MinWidth="440" SizeToContent="Width" WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Loaded="Window_Loaded">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <TextBlock HorizontalAlignment="Left" Text="Work Duration:" Margin="10,10,0,0" TextWrapping="Wrap" VerticalAlignment="Top"/>
-        <xctk:IntegerUpDown Name="iudWorkDuration"  HorizontalAlignment="Right" Margin="0,10,10,0" VerticalAlignment="Top"  Width="60" />
-        <TextBlock HorizontalAlignment="Left" Text="Tray Icon Color :" Margin="10,35,0,0" TextWrapping="Wrap" VerticalAlignment="Top"/>
-        <xctk:ColorPicker Name="cpTrayIcon" HorizontalAlignment="Right" Margin="0,35,10,0" VerticalAlignment="Top"  Width="60" />
-        
-        <GroupBox Header="Breaks" Margin="10,70,10,0" VerticalAlignment="Top" >
-            <Grid>
-                <ListView Height="120" Margin="10,10,10,40" Name="lvBreaks" VerticalAlignment="Top" BorderThickness="1" >
+        <!-- General Settings -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Work Duration (min):" VerticalAlignment="Center" Margin="0,0,10,6" />
+            <xctk:IntegerUpDown Grid.Row="0" Grid.Column="1" Name="iudWorkDuration" Width="70" Minimum="0" Margin="0,0,0,6" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Tray Icon Color:" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <xctk:ColorPicker Grid.Row="1" Grid.Column="1" Name="cpTrayIcon" Width="70" />
+        </Grid>
+
+        <!-- Breaks -->
+        <GroupBox Grid.Row="1" Header="Breaks" Margin="0,0,0,8">
+            <Grid Margin="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ListView Grid.Row="0" Name="lvBreaks" BorderThickness="1">
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="" >
+                            <GridViewColumn Header="">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <CheckBox CommandParameter="{Binding}" IsChecked="{Binding enabled}" />
@@ -29,47 +54,53 @@
                             <GridViewColumn Header="Name">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBox Text="{Binding name}" BorderThickness="0"/>
+                                        <TextBox Text="{Binding name}" BorderThickness="0" MinWidth="80" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="Start">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortTime" Kind="Local" CultureInfo="de-DE" BorderThickness="0"/>
+                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortTime" Kind="Local" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="Duration">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:DateTimeUpDown Value="{Binding durationasdt}" Format="ShortTime" Kind="Local" CultureInfo="de-DE" BorderThickness="0"/>
+                                        <xctk:DateTimeUpDown Value="{Binding durationasdt}" Format="ShortTime" Kind="Local" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}"/>
+                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                         </GridView>
                     </ListView.View>
                 </ListView>
-                <Button Name="buttonBreakAdd" Tag="break" Content="Add" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonItemAdd_Click"/>
+                <Button Grid.Row="1" Name="buttonBreakAdd" Tag="break" Content="Add" HorizontalAlignment="Right" Margin="0,6,0,0" Width="60" Click="buttonItemAdd_Click" />
             </Grid>
         </GroupBox>
 
-        <GroupBox Header="Thresholds" Margin="10,270,10,0" VerticalAlignment="Top" >
-            <Grid>
-                <ListView Height="120" Margin="10,10,10,40" Name="lvThresholds" VerticalAlignment="Top" BorderThickness="1" >
+        <!-- Thresholds -->
+        <GroupBox Grid.Row="2" Header="Thresholds" Margin="0,0,0,8">
+            <Grid Margin="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ListView Grid.Row="0" Name="lvThresholds" BorderThickness="1">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Name">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBox Text="{Binding name}" BorderThickness="0"/>
+                                        <TextBox Text="{Binding name}" BorderThickness="0" MinWidth="80" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -83,29 +114,33 @@
                             <GridViewColumn Header="Color">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:ColorPicker SelectedColor="{Binding color}"  Width="50" BorderThickness="0"/>
+                                        <xctk:ColorPicker SelectedColor="{Binding color}" Width="55" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}"/>
+                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                         </GridView>
                     </ListView.View>
                 </ListView>
-                <Button Name="buttonThresholdAdd" Tag="threshold" Content="Add" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonItemAdd_Click"/>
-
-
+                <Button Grid.Row="1" Name="buttonThresholdAdd" Tag="threshold" Content="Add" HorizontalAlignment="Right" Margin="0,6,0,0" Width="60" Click="buttonItemAdd_Click" />
             </Grid>
         </GroupBox>
-        
-        <GroupBox Header="Subtitles" Margin="10,470,10,0" VerticalAlignment="Top" >
-            <Grid>
-                <ListView Height="120" Margin="10,10,10,40" Name="lvSubtitles" VerticalAlignment="Top" BorderThickness="1" >
+
+        <!-- Subtitles -->
+        <GroupBox Grid.Row="3" Header="Subtitles" Margin="0,0,0,10">
+            <Grid Margin="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ListView Grid.Row="0" Name="lvSubtitles" BorderThickness="1">
                     <ListView.View>
                         <GridView>
                             <GridViewColumn Header="Start">
@@ -125,26 +160,34 @@
                             <GridViewColumn Header="Subtitle">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBox Text="{Binding subtitle}" BorderThickness="0"  />
+                                        <TextBox Text="{Binding subtitle}" BorderThickness="0" MinWidth="160" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}"/>
+                                        <Button Content="Delete" Click="buttonItemDelete_OnClick" CommandParameter="{Binding}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                         </GridView>
                     </ListView.View>
                 </ListView>
-                <Button Name="buttonSubtitleAdd" Tag="subtitle" Content="Add" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonItemAdd_Click"/>
+                <Button Grid.Row="1" Name="buttonSubtitleAdd" Tag="subtitle" Content="Add" HorizontalAlignment="Right" Margin="0,6,0,0" Width="60" Click="buttonItemAdd_Click" />
             </Grid>
         </GroupBox>
-        <Button Name="buttonSave"  Content="Save" HorizontalAlignment="Right" Margin="0,0,75,10" VerticalAlignment="Bottom" Width="55" Click="buttonSave_OnClick"/>
-        <Button Name="buttonCancel"  Content="Cancel" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonCancel_OnClick"/>
-        <Button Name="buttonExport"  Content="Export" HorizontalAlignment="Left" Margin="10,0,0,10" VerticalAlignment="Bottom" Width="55" Click="buttonExport_OnClick"/>
-        <Button Name="buttonImport"  Content="Import" HorizontalAlignment="Left" Margin="75,0,200,10" VerticalAlignment="Bottom" Width="55" Click="buttonImport_OnClick"/>
+
+        <!-- Footer Buttons -->
+        <DockPanel Grid.Row="4" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Name="buttonExport" Content="Export" Width="60" Margin="0,0,8,0" Click="buttonExport_OnClick" />
+                <Button Name="buttonImport" Content="Import" Width="60" Click="buttonImport_OnClick" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Name="buttonSave" Content="Save" Width="60" Margin="0,0,8,0" IsDefault="True" Click="buttonSave_OnClick" />
+                <Button Name="buttonCancel" Content="Cancel" Width="60" IsCancel="True" Click="buttonCancel_OnClick" />
+            </StackPanel>
+        </DockPanel>
     </Grid>
 </Window>

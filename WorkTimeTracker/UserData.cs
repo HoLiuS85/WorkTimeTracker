@@ -1,50 +1,73 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Windows.Media;
-using System.Xml;
+using System.Xml.Linq;
 
 namespace WorkTimeTracker
 {
     static class UserData
     {
-        private static OpenForm _ofWindow;
-        private static Colour _cTrayIcon;
-        private static Int32 _iWorkDuration;
-        private static DateTime _dtWorkStartTime;
-        private static DateTime _dtLastLockTime;
-        private static List<Day> _lDays;
-        private static List<Break> _lBreaks;
-        private static List<Subtitle> _lSubtitles;
-        private static List<Threshold> _lThresholds;
+        private static Colour _cTrayIcon = Config.CreateDefaultTrayIconColor();
+        private static Int32 _iWorkDuration = Config.DefaultWorkDuration;
+        private static DateTime _dtWorkStartTime = DateTime.MinValue;
+        private static DateTime _dtLastLockTime = DateTime.MinValue;
+        private static List<Day> _lDays = new List<Day>();
+        private static List<Break> _lBreaks = Config.CreateDefaultBreaks().OrderBy(x => x.starttime).ToList();
+        private static List<Subtitle> _lSubtitles = Config.CreateDefaultSubtitles().OrderBy(x => x.rangestart).ToList();
+        private static List<Threshold> _lThresholds = Config.CreateDefaultThresholds().OrderBy(x => x.value).ToList();
 
-        public static void setOpenWindow(OpenForm ofWindow)
+        private static int _batchDepth;
+        private static bool _hasPendingSave;
+
+        public static void BatchUpdate(Action updateAction)
         {
-            _ofWindow = ofWindow;
+            if (updateAction == null)
+                return;
+
+            _batchDepth++;
+            try
+            {
+                updateAction();
+            }
+            finally
+            {
+                _batchDepth--;
+                if (_batchDepth == 0 && _hasPendingSave)
+                {
+                    _hasPendingSave = false;
+                    SaveConfig();
+                }
+            }
         }
-        public static OpenForm getOpenWindow()
+
+        private static void MarkDirtyAndSave()
         {
-            return _ofWindow;
+            if (_batchDepth > 0)
+            {
+                _hasPendingSave = true;
+                return;
+            }
+
+            SaveConfig();
         }
 
         public static void setTrayIconColor(Colour cTrayIcon)
         {
             _cTrayIcon = cTrayIcon;
-            Config.lConfValues.Find(x => x.name == "colorTrayIcon").value = SerializeObject(cTrayIcon);
-            Config.Save();
+            MarkDirtyAndSave();
         }
         public static Colour getTrayIconColor()
         {
             return _cTrayIcon;
         }
-        
+
         public static void setWorkDuration(Int32 iWorkDuration)
         {
             _iWorkDuration = iWorkDuration;
-            Config.lConfValues.Find(x => x.name == "intWorkDuration").value = iWorkDuration.ToString();
-            Config.Save();
+            MarkDirtyAndSave();
         }
         public static Int32 getWorkDuration()
         {
@@ -54,8 +77,7 @@ namespace WorkTimeTracker
         public static void setWorkTimeStart(DateTime dtWorkStartTime)
         {
             _dtWorkStartTime = dtWorkStartTime;
-            Config.lConfValues.Find(x => x.name == "dtWorkStartTime").value = dtWorkStartTime.ToString();
-            Config.Save();
+            MarkDirtyAndSave();
         }
         public static DateTime getWorkTimeStart()
         {
@@ -65,8 +87,7 @@ namespace WorkTimeTracker
         public static void setLastLockTime(DateTime dtLastLockTime)
         {
             _dtLastLockTime = dtLastLockTime;
-            Config.lConfValues.Find(x => x.name == "dtLastLockTime").value = dtLastLockTime.ToString();
-            Config.Save();
+            MarkDirtyAndSave();
         }
         public static DateTime getLastLockTime()
         {
@@ -75,266 +96,402 @@ namespace WorkTimeTracker
 
         public static void setDays(List<Day> lDays)
         {
-            _lDays = lDays;
-            Config.lConfValues.Find(x => x.name == "listDays").value = SerializeObject(lDays);
-            Config.Save();
+            _lDays = (lDays ?? new List<Day>()).OrderBy(x => x.starttime).ToList();
+            MarkDirtyAndSave();
         }
         public static List<Day> getDays()
         {
-            return _lDays.OrderBy(x => x.starttime).ToList();
+            return _lDays;
         }
 
         public static void setBreaks(List<Break> lBreaks)
         {
-            _lBreaks = lBreaks;
-            Config.lConfValues.Find(x => x.name == "listBreaks").value = SerializeObject(lBreaks);
-            Config.Save();
+            _lBreaks = (lBreaks ?? new List<Break>()).OrderBy(x => x.starttime).ToList();
+            MarkDirtyAndSave();
         }
         public static List<Break> getBreaks()
         {
-            return _lBreaks.OrderBy(x => x.starttime).ToList();
+            return _lBreaks;
         }
 
         public static void setSubtitles(List<Subtitle> lSubtitles)
         {
-            _lSubtitles = lSubtitles;
-            Config.lConfValues.Find(x => x.name == "listSubtitles").value = SerializeObject(lSubtitles);
-            Config.Save();
+            _lSubtitles = (lSubtitles ?? new List<Subtitle>()).OrderBy(x => x.rangestart).ToList();
+            MarkDirtyAndSave();
         }
         public static List<Subtitle> getSubtitles()
         {
-            return _lSubtitles.OrderBy(x => x.rangestart).ToList(); ;
+            return _lSubtitles;
         }
 
         public static void setThresholds(List<Threshold> lThresholds)
         {
-            _lThresholds = lThresholds;
-            Config.lConfValues.Find(x => x.name == "listThresholds").value = SerializeObject(lThresholds);
-            Config.Save();
+            _lThresholds = (lThresholds ?? new List<Threshold>()).OrderBy(x => x.value).ToList();
+            MarkDirtyAndSave();
         }
         public static List<Threshold> getThresholds()
         {
-            return _lThresholds.OrderBy(x => x.value).ToList();
-        }
-
-        public static String SerializeObject(object list)
-        {
-            using (MemoryStream ms = new MemoryStream())
-            {
-                BinaryFormatter bf = new BinaryFormatter();
-                bf.Serialize(ms, list);
-                ms.Position = 0;
-                byte[] buffer = new byte[(int)ms.Length];
-                ms.Read(buffer, 0, buffer.Length);
-                return Convert.ToBase64String(buffer);
-            }
-        }
-
-        public static object DeserializeObject(String base64String)
-        {
-            byte[] bytes = Convert.FromBase64String(base64String);
-            using (MemoryStream ms = new MemoryStream(bytes, 0, bytes.Length))
-            {
-                ms.Write(bytes, 0, bytes.Length);
-                ms.Position = 0;
-                return new BinaryFormatter().Deserialize(ms);
-            }
+            return _lThresholds;
         }
 
         public static void ReadConfig()
         {
-            _cTrayIcon = (Colour)DeserializeObject(Config.lConfValues.Find(x => x.name == "colorTrayIcon").value);
-            _iWorkDuration = Convert.ToInt32(Config.lConfValues.Find(x => x.name == "intWorkDuration").value);
-            _dtWorkStartTime = DateTime.Parse(Config.lConfValues.Find(x => x.name == "dtWorkStartTime").value);
-            _dtLastLockTime = DateTime.Parse(Config.lConfValues.Find(x => x.name == "dtLastLockTime").value);
-            _lDays = DeserializeObject(Config.lConfValues.Find(x => x.name == "listDays").value) as List<Day>;
-            _lBreaks = DeserializeObject(Config.lConfValues.Find(x => x.name == "listBreaks").value) as List<Break>;
-            _lSubtitles = DeserializeObject(Config.lConfValues.Find(x => x.name == "listSubtitles").value) as List<Subtitle>;
-            _lThresholds = DeserializeObject(Config.lConfValues.Find(x => x.name == "listThresholds").value) as List<Threshold>;
+            ResetToDefaults();
+
+            string path = Config.ConfigFilePath;
+            if (!File.Exists(path))
+            {
+                SaveConfig();
+                return;
+            }
+
+            XDocument doc = Config.LoadXDocument(path);
+            XElement root = doc.Root;
+            if (root == null)
+            {
+                SaveConfig();
+                return;
+            }
+
+            // Handle legacy BinaryFormatter <userconfig> files without invoking BinaryFormatter:
+            // preserve a backup, salvage plain scalar settings, and upgrade to clean XML.
+            if (root.Name.LocalName == "userconfig")
+            {
+                string backupPath = path + ".legacy.bak";
+                if (!File.Exists(backupPath))
+                    File.Copy(path, backupPath);
+
+                _iWorkDuration = Config.ParseInt(root.Element("intWorkDuration")?.Attribute("value")?.Value, Config.DefaultWorkDuration);
+                _dtWorkStartTime = Config.ParseDateTime(root.Element("dtWorkStartTime")?.Attribute("value")?.Value, DateTime.MinValue);
+                _dtLastLockTime = Config.ParseDateTime(root.Element("dtLastLockTime")?.Attribute("value")?.Value, DateTime.MinValue);
+
+                SaveConfig();
+                return;
+            }
+
+            if (root.Name.LocalName != "worktimetracker")
+                throw new InvalidDataException("Unrecognized configuration root element: " + root.Name.LocalName);
+
+            _iWorkDuration = Config.ParseInt(root.Attribute("workduration")?.Value, Config.DefaultWorkDuration);
+            _cTrayIcon = Config.ParseColor(root.Attribute("headcolor")?.Value, allowLegacyArgbInt: true, fallback: Config.CreateDefaultTrayIconColor());
+            _dtWorkStartTime = Config.ParseDateTime(root.Attribute("workstarttime")?.Value, DateTime.MinValue);
+            _dtLastLockTime = Config.ParseDateTime(root.Attribute("lastlocktime")?.Value, DateTime.MinValue);
+
+            XElement breaksElement = root.Element("breaks");
+            if (breaksElement != null)
+                _lBreaks = ReadBreaks(breaksElement, allowLegacyBinary: false).OrderBy(x => x.starttime).ToList();
+
+            XElement thresholdsElement = root.Element("thresholds");
+            if (thresholdsElement != null)
+                _lThresholds = ReadThresholds(thresholdsElement, allowLegacyArgbInt: false).OrderBy(x => x.value).ToList();
+
+            XElement phrasesElement = root.Element("phrases");
+            if (phrasesElement != null)
+                _lSubtitles = ReadSubtitles(phrasesElement).OrderBy(x => x.rangestart).ToList();
+
+            XElement historyElement = root.Element("history");
+            if (historyElement != null)
+                _lDays = ReadHistory(historyElement).OrderBy(x => x.starttime).ToList();
         }
-    
+
+        public static void SaveConfig()
+        {
+            XElement root = new XElement("worktimetracker",
+                new XAttribute("version", "2"),
+                new XAttribute("workduration", _iWorkDuration.ToString(CultureInfo.InvariantCulture)),
+                new XAttribute("headcolor", _cTrayIcon.ToString()),
+                new XAttribute("workstarttime", Config.FormatDateTime(_dtWorkStartTime)),
+                new XAttribute("lastlocktime", Config.FormatDateTime(_dtLastLockTime)),
+                BuildBreaksElement(_lBreaks),
+                BuildThresholdsElement(_lThresholds),
+                BuildSubtitlesElement(_lSubtitles),
+                BuildHistoryElement(_lDays));
+
+            XDocument doc = new XDocument(new XDeclaration("1.0", "utf-8", null), root);
+            Config.SaveXDocumentAtomic(doc, Config.ConfigFilePath);
+        }
+
         public static void ConfigToXML(string filename)
         {
-            XmlDocument xmlDocument = new XmlDocument();
-            try { xmlDocument.Load(@filename); }
-            catch { }
+            XDocument doc = LoadOrCreateExportDocument(filename);
+            XElement root = doc.Root;
 
-            XmlElement worktimetrackerNode = xmlDocument.SelectSingleNode("/worktimetracker") as XmlElement;
-            if (worktimetrackerNode == null)
-            {
-                worktimetrackerNode = xmlDocument.CreateElement("worktimetracker");
-                xmlDocument.AppendChild(worktimetrackerNode);
-            }
+            root.SetAttributeValue("workduration", _iWorkDuration.ToString(CultureInfo.InvariantCulture));
+            root.SetAttributeValue("headcolor", _cTrayIcon.ToString());
 
-            XmlElement breaksNode = xmlDocument.SelectSingleNode("/worktimetracker/breaks") as XmlElement;
-            if (breaksNode == null)
-            {
-                breaksNode = xmlDocument.CreateElement("breaks");
-                worktimetrackerNode.AppendChild(breaksNode);
-            }
-            breaksNode.RemoveAll();
+            ReplaceOrAddElement(root, BuildBreaksElement(_lBreaks));
+            ReplaceOrAddElement(root, BuildSubtitlesElement(_lSubtitles));
+            ReplaceOrAddElement(root, BuildThresholdsElement(_lThresholds));
 
-            XmlElement phrasesNode = xmlDocument.SelectSingleNode("/worktimetracker/phrases") as XmlElement;
-            if (phrasesNode == null)
-            {
-                phrasesNode = xmlDocument.CreateElement("phrases");
-                worktimetrackerNode.AppendChild(phrasesNode);
-            }
-            phrasesNode.RemoveAll();
-
-            XmlElement thresholdsNode = xmlDocument.SelectSingleNode("/worktimetracker/thresholds") as XmlElement;
-            if (thresholdsNode == null)
-            {
-                thresholdsNode = xmlDocument.CreateElement("thresholds");
-                worktimetrackerNode.AppendChild(thresholdsNode);
-            }
-            thresholdsNode.RemoveAll();
-            
-            worktimetrackerNode.SetAttribute("workduration", getWorkDuration().ToString());
-            worktimetrackerNode.SetAttribute("headcolor", getTrayIconColor().ToString());
-
-            foreach (Break lBreak in getBreaks())
-            {
-                XmlElement breakNode = xmlDocument.CreateElement("break");
-                breakNode.SetAttribute("name", lBreak.name);
-                breakNode.SetAttribute("enabled", lBreak.enabled.ToString());
-                breakNode.SetAttribute("start", lBreak.starttime.ToString());
-                breakNode.SetAttribute("duration", lBreak.duration.ToString());
-                breaksNode.AppendChild(breakNode);
-            }
-
-            foreach (Subtitle lSubtitle in getSubtitles())
-            {
-                XmlElement phraseNode = xmlDocument.CreateElement("phrase");
-                phraseNode.SetAttribute("start", lSubtitle.rangestart.ToString());
-                phraseNode.SetAttribute("end", lSubtitle.rangeend.ToString());
-                phraseNode.SetAttribute("string", lSubtitle.subtitle);
-                phrasesNode.AppendChild(phraseNode);
-            }
-
-            foreach (Threshold lThreshold in getThresholds())
-            {
-                XmlElement thresholdNode = xmlDocument.CreateElement("threshold");
-                thresholdNode.SetAttribute("value", lThreshold.value.ToString());
-                thresholdNode.SetAttribute("color", lThreshold.colour.ToString());
-                thresholdsNode.AppendChild(thresholdNode);
-            }
-
-            xmlDocument.Save(@filename);
+            Config.SaveXDocumentAtomic(doc, filename);
         }
 
         public static void XMLToConfig(string filename)
         {
-            Boolean bIsNewFormat = true;
-            List<Break> lBreakTemp = new List<Break>();
-            List<Subtitle> lSubtitleTemp = new List<Subtitle>();
-            List<Threshold> lThresholdTemp = new List<Threshold>();
+            XDocument doc = Config.LoadXDocument(filename);
+            XElement root = doc.Root;
+            if (root == null || root.Name.LocalName != "worktimetracker")
+                throw new InvalidDataException("Invalid configuration XML: missing <worktimetracker> root element.");
 
-            XmlDocument xmlDocument = new XmlDocument();
-            xmlDocument.Load(@filename);
+            string headColorRaw = root.Attribute("headcolor")?.Value;
+            string workDurationRaw = root.Attribute("workduration")?.Value;
+            if (String.IsNullOrWhiteSpace(workDurationRaw) || !Int32.TryParse(workDurationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int workDuration))
+                throw new InvalidDataException("Invalid or missing 'workduration' attribute.");
 
-            try { ColorConverter.ConvertFromString(xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker").Attributes["headcolor"].Value); }
-            catch { bIsNewFormat = false; }
-            
-            setWorkDuration(Convert.ToInt32(xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker").Attributes["workduration"].Value));
+            bool isNewFormat = true;
+            try
+            {
+                if (String.IsNullOrWhiteSpace(headColorRaw) || !(ColorConverter.ConvertFromString(headColorRaw) is Color))
+                    isNewFormat = false;
+            }
+            catch
+            {
+                isNewFormat = false;
+            }
 
-            if (bIsNewFormat)
-                setTrayIconColor((Color)ColorConverter.ConvertFromString(xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker").Attributes["headcolor"].Value));
+            Color trayColor;
+            if (isNewFormat)
+            {
+                trayColor = (Color)ColorConverter.ConvertFromString(headColorRaw);
+            }
+            else if (Int32.TryParse(headColorRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int argb))
+            {
+                trayColor = Helper.ColorFromArgb(argb);
+            }
             else
-                setTrayIconColor(Helper.ColorFromArgb(Convert.ToInt32(xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker").Attributes["headcolor"].Value)));
-
-            foreach (XmlNode breakNode in xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker/breaks"))
             {
-                String name = breakNode.Attributes["name"].Value;
-                Boolean enabled = Convert.ToBoolean(breakNode.Attributes["enabled"].Value);
-                DateTime start;
-                TimeSpan duration;
-                if (bIsNewFormat)
-                {
-                    start = DateTime.Parse(breakNode.Attributes["start"].Value);
-                    duration = TimeSpan.Parse(breakNode.Attributes["duration"].Value);
-                }
-                else
-                {
-                    start = DateTime.FromBinary(Convert.ToInt64(breakNode.Attributes["start"].Value));
-                    duration = TimeSpan.FromTicks(Convert.ToInt64(breakNode.Attributes["duration"].Value));
-                }
-
-                lBreakTemp.Add(new Break(name, enabled, duration, start));
+                throw new InvalidDataException("Invalid or missing 'headcolor' attribute.");
             }
-            setBreaks(lBreakTemp);
 
-            foreach (XmlNode thresholdNode in xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker/thresholds"))
+            XElement breaksElement = root.Element("breaks") ?? throw new InvalidDataException("Missing <breaks> element.");
+            XElement thresholdsElement = root.Element("thresholds") ?? throw new InvalidDataException("Missing <thresholds> element.");
+            XElement phrasesElement = root.Element("phrases") ?? throw new InvalidDataException("Missing <phrases> element.");
+
+            List<Break> importedBreaks = ReadBreaks(breaksElement, allowLegacyBinary: !isNewFormat);
+            List<Threshold> importedThresholds = ReadThresholds(thresholdsElement, allowLegacyArgbInt: !isNewFormat);
+            List<Subtitle> importedSubtitles = ReadSubtitles(phrasesElement);
+
+            BatchUpdate(() =>
             {
-                Int32 value = Convert.ToInt32(thresholdNode.Attributes["value"].Value);
-                Color color;
-                if (bIsNewFormat)
-                    color = (Color)ColorConverter.ConvertFromString(thresholdNode.Attributes["color"].Value);
-                else
-                    color = Helper.ColorFromArgb(Convert.ToInt32(thresholdNode.Attributes["color"].Value));
-
-                lThresholdTemp.Add(new Threshold(color, value));
-            }
-            setThresholds(lThresholdTemp);
-
-            foreach (XmlNode phrasesNode in xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker/phrases"))
-            {
-                String subtitle = phrasesNode.Attributes["string"].Value;
-                Int32 end = Convert.ToInt32(phrasesNode.Attributes["end"].Value);
-                Int32 start = Convert.ToInt32(phrasesNode.Attributes["start"].Value);
-
-                lSubtitleTemp.Add(new Subtitle(start, end, subtitle));
-            }
-            setSubtitles(lSubtitleTemp);
+                setWorkDuration(workDuration);
+                setTrayIconColor(trayColor);
+                setBreaks(importedBreaks);
+                setThresholds(importedThresholds);
+                setSubtitles(importedSubtitles);
+            });
         }
 
         public static void HistoryToXML(string filename)
         {
-            XmlDocument xmlDocument = new XmlDocument();
-            try { xmlDocument.Load(@filename); }
-            catch { }
+            XDocument doc = LoadOrCreateExportDocument(filename);
+            XElement root = doc.Root;
 
-            XmlElement worktimetrackerNode = xmlDocument.SelectSingleNode("/worktimetracker") as XmlElement;
-            if (worktimetrackerNode == null)
-            {
-               worktimetrackerNode = xmlDocument.CreateElement("worktimetracker");
-               xmlDocument.AppendChild(worktimetrackerNode);
-            }
-            
-            XmlElement historyNode = xmlDocument.SelectSingleNode("/worktimetracker/history") as XmlElement;
-            if (historyNode == null)
-            {
-                historyNode = xmlDocument.CreateElement("history");
-                worktimetrackerNode.AppendChild(historyNode);
-            }
-            historyNode.RemoveAll();
+            ReplaceOrAddElement(root, BuildHistoryElement(_lDays));
 
-            foreach (Day lDay in getDays())
-            {
-                XmlElement dayNode = xmlDocument.CreateElement("day");
-                dayNode.SetAttribute("start", lDay.starttime.ToString());
-                dayNode.SetAttribute("end", lDay.endtime.ToString());
-                historyNode.AppendChild(dayNode);
-            }
-
-            xmlDocument.Save(@filename);
+            Config.SaveXDocumentAtomic(doc, filename);
         }
 
         public static void XMLToHistory(string filename)
         {
-            List<Day> lDayTemp = new List<Day>();
+            XDocument doc = Config.LoadXDocument(filename);
+            XElement root = doc.Root;
+            if (root == null || root.Name.LocalName != "worktimetracker")
+                throw new InvalidDataException("Invalid history XML: missing <worktimetracker> root element.");
 
-            XmlDocument xmlDocument = new XmlDocument();
-            xmlDocument.Load(@filename);
+            XElement historyElement = root.Element("history") ?? throw new InvalidDataException("Missing <history> element.");
+            List<Day> importedDays = ReadHistory(historyElement);
+            setDays(importedDays);
+        }
 
-            foreach (XmlNode historyNode in xmlDocument.DocumentElement.SelectSingleNode("/worktimetracker/history"))
+        private static void ResetToDefaults()
+        {
+            _cTrayIcon = Config.CreateDefaultTrayIconColor();
+            _iWorkDuration = Config.DefaultWorkDuration;
+            _dtWorkStartTime = DateTime.MinValue;
+            _dtLastLockTime = DateTime.MinValue;
+            _lDays = new List<Day>();
+            _lBreaks = Config.CreateDefaultBreaks().OrderBy(x => x.starttime).ToList();
+            _lSubtitles = Config.CreateDefaultSubtitles().OrderBy(x => x.rangestart).ToList();
+            _lThresholds = Config.CreateDefaultThresholds().OrderBy(x => x.value).ToList();
+        }
+
+        private static XDocument LoadOrCreateExportDocument(string filename)
+        {
+            if (File.Exists(filename))
             {
-                DateTime start = DateTime.Parse(historyNode.Attributes["start"].Value);
-                DateTime end = DateTime.Parse(historyNode.Attributes["end"].Value);
-
-                lDayTemp.Add(new Day(start, end));
+                try
+                {
+                    XDocument existing = Config.LoadXDocument(filename);
+                    if (existing.Root != null && existing.Root.Name.LocalName == "worktimetracker")
+                        return existing;
+                }
+                catch
+                {
+                    // Overwrite unreadable/unrelated file with a clean document
+                }
             }
-            setDays(lDayTemp);
+
+            return new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement("worktimetracker"));
+        }
+
+        private static void ReplaceOrAddElement(XElement parent, XElement child)
+        {
+            XElement existing = parent.Element(child.Name);
+            if (existing != null)
+                existing.ReplaceWith(child);
+            else
+                parent.Add(child);
+        }
+
+        private static XElement BuildBreaksElement(IEnumerable<Break> breaks)
+        {
+            XElement breaksNode = new XElement("breaks");
+            foreach (Break lBreak in breaks)
+            {
+                breaksNode.Add(new XElement("break",
+                    new XAttribute("name", lBreak.name ?? String.Empty),
+                    new XAttribute("enabled", lBreak.enabled.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("start", Config.FormatDateTime(lBreak.starttime)),
+                    new XAttribute("duration", Config.FormatTimeSpan(lBreak.duration))));
+            }
+            return breaksNode;
+        }
+
+        private static XElement BuildSubtitlesElement(IEnumerable<Subtitle> subtitles)
+        {
+            XElement phrasesNode = new XElement("phrases");
+            foreach (Subtitle lSubtitle in subtitles)
+            {
+                phrasesNode.Add(new XElement("phrase",
+                    new XAttribute("start", lSubtitle.rangestart.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("end", lSubtitle.rangeend.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("string", lSubtitle.subtitle ?? String.Empty)));
+            }
+            return phrasesNode;
+        }
+
+        private static XElement BuildThresholdsElement(IEnumerable<Threshold> thresholds)
+        {
+            XElement thresholdsNode = new XElement("thresholds");
+            foreach (Threshold lThreshold in thresholds)
+            {
+                thresholdsNode.Add(new XElement("threshold",
+                    new XAttribute("name", lThreshold.name ?? String.Empty),
+                    new XAttribute("value", lThreshold.value.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("color", lThreshold.colour.ToString())));
+            }
+            return thresholdsNode;
+        }
+
+        private static XElement BuildHistoryElement(IEnumerable<Day> days)
+        {
+            XElement historyNode = new XElement("history");
+            foreach (Day lDay in days)
+            {
+                XElement dayNode = new XElement("day",
+                    new XAttribute("start", Config.FormatDateTime(lDay.starttime)),
+                    new XAttribute("end", Config.FormatDateTime(lDay.endtime)));
+
+                if (lDay.workDurationMinutes.HasValue)
+                    dayNode.Add(new XAttribute("workduration", lDay.workDurationMinutes.Value.ToString(CultureInfo.InvariantCulture)));
+                if (lDay.breakDuration.HasValue)
+                    dayNode.Add(new XAttribute("breakduration", Config.FormatTimeSpan(lDay.breakDuration.Value)));
+
+                historyNode.Add(dayNode);
+            }
+            return historyNode;
+        }
+
+        private static List<Break> ReadBreaks(XElement breaksElement, bool allowLegacyBinary)
+        {
+            List<Break> result = new List<Break>();
+            foreach (XElement breakNode in breaksElement.Elements("break"))
+            {
+                string name = breakNode.Attribute("name")?.Value ?? String.Empty;
+                bool enabled = Config.ParseBool(breakNode.Attribute("enabled")?.Value, true);
+
+                string startRaw = breakNode.Attribute("start")?.Value;
+                string durationRaw = breakNode.Attribute("duration")?.Value;
+
+                DateTime start;
+                TimeSpan duration;
+
+                if (allowLegacyBinary && Int64.TryParse(startRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long startBin))
+                    start = DateTime.FromBinary(startBin);
+                else if (!Config.TryParseDateTimeStrict(startRaw, out start))
+                    throw new InvalidDataException("Invalid break 'start' value: " + startRaw);
+
+                if (allowLegacyBinary && Int64.TryParse(durationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long durationTicks))
+                    duration = TimeSpan.FromTicks(durationTicks);
+                else if (!Config.TryParseTimeSpanStrict(durationRaw, out duration))
+                    throw new InvalidDataException("Invalid break 'duration' value: " + durationRaw);
+
+                result.Add(new Break(name, enabled, duration, start));
+            }
+            return result;
+        }
+
+        private static List<Threshold> ReadThresholds(XElement thresholdsElement, bool allowLegacyArgbInt)
+        {
+            List<Threshold> result = new List<Threshold>();
+            foreach (XElement thresholdNode in thresholdsElement.Elements("threshold"))
+            {
+                string name = thresholdNode.Attribute("name")?.Value ?? String.Empty;
+                string valueRaw = thresholdNode.Attribute("value")?.Value;
+                if (!Int32.TryParse(valueRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
+                    throw new InvalidDataException("Invalid threshold 'value': " + valueRaw);
+
+                string colorRaw = thresholdNode.Attribute("color")?.Value;
+                Color color = Config.ParseColor(colorRaw, allowLegacyArgbInt, Colors.Pink);
+                result.Add(new Threshold(name, color, value));
+            }
+            return result;
+        }
+
+        private static List<Subtitle> ReadSubtitles(XElement phrasesElement)
+        {
+            List<Subtitle> result = new List<Subtitle>();
+            foreach (XElement phraseNode in phrasesElement.Elements("phrase"))
+            {
+                string subtitle = phraseNode.Attribute("string")?.Value ?? String.Empty;
+                string startRaw = phraseNode.Attribute("start")?.Value;
+                string endRaw = phraseNode.Attribute("end")?.Value;
+
+                if (!Int32.TryParse(startRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int start) ||
+                    !Int32.TryParse(endRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int end))
+                    throw new InvalidDataException("Invalid phrase range attributes.");
+
+                result.Add(new Subtitle(start, end, subtitle));
+            }
+            return result;
+        }
+
+        private static List<Day> ReadHistory(XElement historyElement)
+        {
+            List<Day> result = new List<Day>();
+            foreach (XElement dayNode in historyElement.Elements("day"))
+            {
+                string startRaw = dayNode.Attribute("start")?.Value;
+                string endRaw = dayNode.Attribute("end")?.Value;
+                if (!Config.TryParseDateTimeStrict(startRaw, out DateTime start) ||
+                    !Config.TryParseDateTimeStrict(endRaw, out DateTime end))
+                    throw new InvalidDataException("Invalid history day 'start' or 'end' attribute.");
+
+                int? workDuration = null;
+                string workDurationRaw = dayNode.Attribute("workduration")?.Value;
+                if (!String.IsNullOrWhiteSpace(workDurationRaw) &&
+                    Int32.TryParse(workDurationRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedDuration))
+                    workDuration = parsedDuration;
+
+                TimeSpan? breakDuration = null;
+                string breakDurationRaw = dayNode.Attribute("breakduration")?.Value;
+                if (!String.IsNullOrWhiteSpace(breakDurationRaw) &&
+                    Config.TryParseTimeSpanStrict(breakDurationRaw, out TimeSpan parsedBreak))
+                    breakDuration = parsedBreak;
+
+                result.Add(new Day(start, end, workDuration, breakDuration));
+            }
+            return result;
         }
     }
 }

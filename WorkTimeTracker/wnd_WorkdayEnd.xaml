@@ -3,15 +3,30 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WorkTimeTracker" 
-        xmlns:xctk1="http://schemas.xceed.com/wpf/xaml/toolkit" 
+        xmlns:xctk1="http://schemas.xceed.com/wpf/xaml/toolkit"
         mc:Ignorable="d"
-        Title="wnd_WorkdayEnd" MinWidth="180" Loaded="Window_Loaded" WindowStyle="None" ShowInTaskbar="False" Topmost="True" SizeToContent="WidthAndHeight" Deactivated="Window_OnDeactivated" >
-    <Grid>
-        <TextBlock Name="labelHeaderTitle" HorizontalAlignment="Left" Margin="5,5,0,0" TextWrapping="Wrap" Text="End current Workday" VerticalAlignment="Top" FontWeight="Bold"/>
-        <TextBlock Name="labelEndText" HorizontalAlignment="Left" Margin="10,30,0,0" TextWrapping="Wrap" Text="End time:" VerticalAlignment="Top" />
-        <xctk1:DateTimeUpDown Name="pickerEndtime" HorizontalAlignment="Right" Margin="0,30,10,10" VerticalAlignment="Top" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" CultureInfo="de-DE" HorizontalContentAlignment="Center"/>
-        <Button Name="buttonCancel" Content="Cancel" HorizontalAlignment="Right" Margin="0,60,10,10" VerticalAlignment="Top" Width="55" Click="buttonCancel_OnClick" IsCancel="True"/>
-        <Button Name="buttonSave"  Content="Save" HorizontalAlignment="Right" Margin="10,60,75,0" VerticalAlignment="Top" Width="55" Click="buttonSave_OnClick" IsDefault="True"/>
-    </Grid>
+        Title="End Workday" MinWidth="200" Loaded="Window_Loaded" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen" Deactivated="Window_OnDeactivated">
+    <Border BorderBrush="#FFB8C4D4" BorderThickness="1" Background="White">
+        <Grid Margin="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Name="labelHeaderTitle" Text="End current Workday" FontWeight="Bold" Margin="0,0,0,10" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Name="labelEndText" Text="End time:" VerticalAlignment="Center" Margin="0,0,12,12" />
+            <xctk1:DateTimeUpDown Grid.Row="1" Grid.Column="1" Name="pickerEndtime" Format="ShortTime" Value="01/01/0001 13:01:00" Kind="Local" MinWidth="65" HorizontalContentAlignment="Center" Margin="0,0,0,12" />
+
+            <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Name="buttonSave" Content="Save" Width="60" Margin="0,0,8,0" Click="buttonSave_OnClick" IsDefault="True" />
+                <Button Name="buttonCancel" Content="Cancel" Width="60" Click="buttonCancel_OnClick" IsCancel="True" />
+            </StackPanel>
+        </Grid>
+    </Border>
 </Window>

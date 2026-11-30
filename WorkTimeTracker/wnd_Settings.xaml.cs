@@ -45,6 +45,8 @@ namespace WorkTimeTracker
         private void buttonItemDelete_OnClick(object sender, RoutedEventArgs e)
         {
             Button b = sender as Button;
+            if (b == null)
+                return;
 
             if(b.CommandParameter is Break)
                 lBreak.Remove(b.CommandParameter as Break);
@@ -59,6 +61,8 @@ namespace WorkTimeTracker
         private void buttonItemAdd_Click(object sender, RoutedEventArgs e)
         {
             Button b = sender as Button;
+            if (b?.Tag == null)
+                return;
 
             if (b.Tag.ToString() == "break")
                 lBreak.Add(new Break(String.Empty, true, TimeSpan.Zero, DateTime.Now));
@@ -67,7 +71,7 @@ namespace WorkTimeTracker
                 lSubtitle.Add(new Subtitle(0,0,String.Empty));
 
             if (b.Tag.ToString() == "threshold")
-                lThreshold.Add(new Threshold(Colors.Transparent, 0 ));
+                lThreshold.Add(new Threshold(String.Empty, Colors.Transparent, 0));
         }
 
         private void buttonCancel_OnClick(object sender, RoutedEventArgs e)
@@ -77,18 +81,33 @@ namespace WorkTimeTracker
         
         private void buttonSave_OnClick(object sender, RoutedEventArgs e)
         {
-            UserData.setWorkDuration(iudWorkDuration.Value.Value);
-            UserData.setTrayIconColor(cpTrayIcon.SelectedColor.Value);
-            UserData.setBreaks(lBreak.ToList());
-            UserData.setSubtitles(lSubtitle.ToList());
-            UserData.setThresholds(lThreshold.ToList());
+            if (!iudWorkDuration.Value.HasValue || iudWorkDuration.Value.Value < 0)
+            {
+                MessageBox.Show("Please enter a valid work duration.", "Invalid input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (!cpTrayIcon.SelectedColor.HasValue)
+            {
+                MessageBox.Show("Please select a tray icon color.", "Invalid input", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            UserData.BatchUpdate(() =>
+            {
+                UserData.setWorkDuration(iudWorkDuration.Value.Value);
+                UserData.setTrayIconColor(cpTrayIcon.SelectedColor.Value);
+                UserData.setBreaks(lBreak.ToList());
+                UserData.setSubtitles(lSubtitle.ToList());
+                UserData.setThresholds(lThreshold.ToList());
+            });
 
             Close();
         }
         
         private void buttonImport_OnClick(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog() { CheckFileExists = false, Filter = "XML Files (*.xml)|*.xml" };
+            OpenFileDialog openFileDialog = new OpenFileDialog() { CheckFileExists = true, Filter = "XML Files (*.xml)|*.xml" };
 
             if (openFileDialog.ShowDialog() == true)
             {
@@ -97,9 +116,9 @@ namespace WorkTimeTracker
                     UserData.XMLToConfig(openFileDialog.FileName);
                     Window_Loaded(null, new RoutedEventArgs());
                 }
-                catch
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Error while importing of configuration failed: " + openFileDialog.FileName, "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("Failed to import configuration from: " + openFileDialog.FileName + Environment.NewLine + ex.Message, "Import failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -115,9 +134,9 @@ namespace WorkTimeTracker
                     UserData.ConfigToXML(saveFileDialog.FileName);
                     MessageBox.Show("Configuration successfully exported to: " + saveFileDialog.FileName,"Export successful",MessageBoxButton.OK,MessageBoxImage.Information);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    MessageBox.Show("Error while exporting configuration to: " + saveFileDialog.FileName, "Export failed", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("Failed to export configuration to: " + saveFileDialog.FileName + Environment.NewLine + ex.Message, "Export failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

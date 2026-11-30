@@ -8,11 +8,12 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>WorkTimeTracker</RootNamespace>
     <AssemblyName>WorkTimeTracker</AssemblyName>
-    <TargetFrameworkVersion>v4.6.1</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
     <WarningLevel>4</WarningLevel>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <TargetFrameworkProfile />
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -71,14 +72,17 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Helper.cs" />
+    <Compile Include="Models\Break.cs" />
+    <Compile Include="Models\Colour.cs" />
+    <Compile Include="Models\Day.cs" />
+    <Compile Include="Models\Subtitle.cs" />
+    <Compile Include="Models\Threshold.cs" />
     <Compile Include="SessionHandler.cs" />
     <Compile Include="ui_NotifyIcon.cs" />
     <Compile Include="UserData.cs" />
+    <Compile Include="WindowManager.cs" />
     <Compile Include="wnd_History.xaml.cs">
       <DependentUpon>wnd_History.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="wnd_Main.xaml.cs">
-      <DependentUpon>wnd_Main.xaml</DependentUpon>
     </Compile>
     <Compile Include="wnd_Notification.xaml.cs">
       <DependentUpon>wnd_Notification.xaml</DependentUpon>
@@ -127,10 +131,6 @@
   </ItemGroup>
   <ItemGroup>
     <Page Include="wnd_History.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="wnd_Main.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

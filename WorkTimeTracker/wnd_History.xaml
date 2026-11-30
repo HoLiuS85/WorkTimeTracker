@@ -3,48 +3,59 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:WorkTimeTracker"
         xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit"
         mc:Ignorable="d"
-        Title="Workday History" MaxHeight="800" MaxWidth="500" WindowStartupLocation="CenterScreen" SizeToContent="WidthAndHeight"  ResizeMode="NoResize" Loaded="Window_Loaded">
-    <Grid >
+        Title="Workday History" Height="600" MinWidth="460" MaxWidth="560" SizeToContent="Width" WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Loaded="Window_Loaded">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <GroupBox Header="History" Margin="10,10,10,45" VerticalAlignment="Top" >
-            <Grid>
-                <ListView Margin="10,10,10,40" Name="lvDays" VerticalAlignment="Top" BorderThickness="1" >
+        <GroupBox Grid.Row="0" Header="History" Margin="0,0,0,10">
+            <Grid Margin="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <ListView Grid.Row="0" Name="lvDays" BorderThickness="1" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Standard">
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Date">
+                            <GridViewColumn>
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="headerDate" Content="Date ▼" Click="headerDate_Click" />
+                                </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortDate" Kind="Local" CultureInfo="de-DE" BorderThickness="0" ValueChanged="listview_OnValueChanged" />
+                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortDate" Kind="Local" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="Start">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortTime" Kind="Local" CultureInfo="de-DE" BorderThickness="0" ValueChanged="listview_OnValueChanged" />
+                                        <xctk:DateTimeUpDown Value="{Binding starttime}" Format="ShortTime" Kind="Local" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="End">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <xctk:DateTimeUpDown Value="{Binding endtime}" Format="ShortTime" Kind="Local" CultureInfo="de-DE" BorderThickness="0" ValueChanged="listview_OnValueChanged"/>
+                                        <xctk:DateTimeUpDown Value="{Binding endtime}" Format="ShortTime" Kind="Local" BorderThickness="0" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
                             <GridViewColumn Header="Worktime">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding worktime , StringFormat=hh\\:mm}" Foreground="Black" />
+                                        <TextBlock Text="{Binding worktimeFormatted}" Foreground="Black" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="Overtime" >
-                                <GridViewColumn.CellTemplate >
-                                    <DataTemplate >
+                            <GridViewColumn Header="Overtime">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
                                         <TextBlock Text="{Binding overtime}" Foreground="Black" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
@@ -59,14 +70,19 @@
                         </GridView>
                     </ListView.View>
                 </ListView>
-                <Button Name="buttonSubtitleAdd" Content="Add" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonItemAdd_Click"/>
+                <Button Grid.Row="1" Name="buttonDayAdd" Content="Add" HorizontalAlignment="Right" Margin="0,6,0,0" Width="60" Click="buttonItemAdd_Click" />
             </Grid>
         </GroupBox>
-        <Button Name="buttonSave"  Content="Save" HorizontalAlignment="Right" Margin="0,0,75,10" VerticalAlignment="Bottom" Width="55" Click="buttonSave_OnClick"/>
-        <Button Name="buttonCancel"  Content="Cancel" HorizontalAlignment="Right" Margin="0,0,10,10" VerticalAlignment="Bottom" Width="55" Click="buttonCancel_OnClick"/>
-        <Button Name="buttonExport"  Content="Export" HorizontalAlignment="Left" Margin="10,0,0,10" VerticalAlignment="Bottom" Width="55" Click="buttonExport_OnClick"/>
-        <Button Name="buttonImport"  Content="Import" HorizontalAlignment="Left" Margin="75,0,180,10" VerticalAlignment="Bottom" Width="55" Click="buttonImport_OnClick"/>
 
-
+        <DockPanel Grid.Row="1" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Name="buttonExport" Content="Export" Width="60" Margin="0,0,8,0" Click="buttonExport_OnClick" />
+                <Button Name="buttonImport" Content="Import" Width="60" Click="buttonImport_OnClick" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Name="buttonSave" Content="Save" Width="60" Margin="0,0,8,0" IsDefault="True" Click="buttonSave_OnClick" />
+                <Button Name="buttonCancel" Content="Cancel" Width="60" IsCancel="True" Click="buttonCancel_OnClick" />
+            </StackPanel>
+        </DockPanel>
     </Grid>
 </Window>
